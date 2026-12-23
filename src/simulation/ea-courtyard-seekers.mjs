@@ -31,10 +31,10 @@ function fact(s,id,value){if(s.factsById[id])throw Error('求见事实已登记�
 function recordFact(s,r,event,fields={}){const v=current(r),id=`${factPrefix}${r.personId}:${v.number}:${event}`;return fact(s,id,{kind:'courtyard-seeker-event',personId:r.personId,visitNumber:v.number,event,atTick:s.worldTick,...fields});}
 function foodView(s){const available=s.stockpilesById?.[HOME]?.resources?.food??0,needed=foodDemand(s)+2;return {available,needed,met:available>=needed};}
 function roadReady(s){return COURTYARD_VISITOR_ROAD.slice(1).every((to,i)=>routeReachable(s,COURTYARD_VISITOR_ROAD[i],to,`seeker:road:${i}`));}
-function housingView(s){return residentialHousingView(s.residentialHousing?s:residentialProjectionState(s));}
-function receptionConditions(s){
+function housingView(s,preparedHousingState=null){return residentialHousingView(s.residentialHousing?s:preparedHousingState||residentialProjectionState(s));}
+function receptionConditions(s,preparedHousingState=null){
  const sr=s.contentVersion==='sr-content-v1.2'&&s.spatial?.version==='spatial-metres-1',hall=Object.values(s.buildingsById||{}).find(b=>b.type==='hall'),food=foodView(s);
- const housing=sr?housingView(s):null;
+ const housing=sr?housingView(s,preparedHousingState):null;
  const conditions=[
   {id:'world',met:sr,reason:'接待需在正式山院内开启。'},
   {id:'hall',met:!!hall&&s.story?.opening?.hallPhase==='complete'&&hall.enabled!==false&&!hall.spatialLock&&hall.condition>0,reason:'主殿建成并可使用后再接待求道者。'},
@@ -45,8 +45,8 @@ function receptionConditions(s){
  ];
  return {conditions,food,housing,available:conditions.every(c=>c.met),reason:conditions.find(c=>!c.met)?.reason||''};
 }
-export function courtyardReceptionView(s){
- const c=receptionConditions(s),ledger=s.courtyardSeekers;
+export function courtyardReceptionView(s,{preparedHousingState=null}={}){
+ const c=receptionConditions(s,preparedHousingState),ledger=s.courtyardSeekers;
  return {version:ledger?.version??null,enabled:ledger?.enabled??false,canEnable:c.available,reason:c.reason,conditions:presentConditions(c.conditions),food:c.food,
   freeBeds:c.housing?.counts.freeForAdmission??0,nextOpportunityTick:ledger?.nextOpportunityTick??null,
   callers:Object.keys(ledger?.recordsByPersonId||{}).map(id=>({personId:id,name:s.personsById[id]?.name||'',visitNumber:current(ledger.recordsByPersonId[id]).number,phase:s.personsById[id]?.courtyardVisit?.phase,admitted:s.homeMemberIds.includes(id)}))};

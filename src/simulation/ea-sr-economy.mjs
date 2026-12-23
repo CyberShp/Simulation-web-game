@@ -1138,7 +1138,15 @@ function transferMarketInsightBudget(s){
  const payment=q*rate;m.resources.jade-=payment;wallet.resources.jade+=payment;m.resources.insight+=q;budget.balance-=q;state.nextInsightQuoteTick=s.worldTick+2400;
  ledger(s,`fact:supply-insight:${s.worldTick}`,{operation:'supplier-study-budget',sellerId:clerk.personId,buyerId:merchant.personId,quantity:q,payment,source:'marketInsightSource',targetStockpileId:m.id,paymentTargetStockpileId:wallet.id});
 }
-const transportRecovery=new WeakMap();
+const transportRecovery=new WeakMap(),economyInitCache=new WeakMap();
+function economyInitSignature(s){
+ if(!s.srEconomy?.marketSupplyVersion||!s.srEconomy?.pillInventoryVersion||!s.personsById?.['person:merchant-qingxi']||!s.personsById?.['person:wholesale-buyer'])return null;
+ let buildingSig='';for(const b of s.buildings){
+  if(b.type==='library'){const amount=s.stockpilesById?.[`stockpile:${b.instanceId}`]?.resources?.insight;if(Number.isFinite(amount)&&amount>0)return null;}
+  buildingSig+=`${b.instanceId}:${b.type}:${b.level}:${b.spatialLock?1:0};`;
+ }
+ return `${s.spatial?.geometryRevision??0}|${Object.keys(s.stockpilesById||{}).length}|${s.crafting?s.crafting.recipeId||'1':''}|${s.srEconomy.marketSupplyVersion}|${s.srEconomy.pillInventoryVersion}|${buildingSig}`;
+}
 function advanceMarketSupply(s){
  if(s.contentVersion!=='sr-content-v1.2')return;
  const state=s.srEconomy.marketSupply;
@@ -1169,7 +1177,7 @@ function advanceMarketSupply(s){
  departMarketSupply(s,next,'out');
 }
 function advanceMarketOrdersV2(s){for(const o of Object.values(s.srEconomy.orders))if(o.version===ORDER_V2&&!['completed','cancelled','declined'].includes(o.phase)){orderV2Sync(s,o);advanceOrderV2Deadline(s,o);advanceOrderV2MerchantResponse(s,o);advanceOrderV2Amendment(s,o);}}
-export function tickEconomy(s){if(!s.srEconomy||s.srEconomy.updatedThroughTick>=s.worldTick)return;const e=s.srEconomy;e.updatedThroughTick=s.worldTick;initEconomy(s);advanceFarmCrops(s);advanceMerchant(s);advanceMasterHarvest(s);advanceReplenish(s);for(const p of Object.values(s.personsById))if(s.activitiesById[p.activityId]?.kind==='sr-craft')advanceCraft(s,p);settleWholesale(s);advanceMarketSupply(s);advanceMarketOrdersV2(s);
+export function tickEconomy(s){if(!s.srEconomy||s.srEconomy.updatedThroughTick>=s.worldTick)return;const e=s.srEconomy;e.updatedThroughTick=s.worldTick;const initSig=economyInitSignature(s),cachedInit=economyInitCache.get(s);if(!initSig||cachedInit?.economy!==e||cachedInit?.sig!==initSig){initEconomy(s);const nextSig=economyInitSignature(s);if(nextSig)economyInitCache.set(s,{economy:s.srEconomy,sig:nextSig});}advanceFarmCrops(s);advanceMerchant(s);advanceMasterHarvest(s);advanceReplenish(s);const craftActors=[];for(const a of Object.values(s.activitiesById||{}))if(a?.kind==='sr-craft'&&a.personId){const p=s.personsById[a.personId];if(p?.activityId===a.id)craftActors.push(p);}for(const p of craftActors)advanceCraft(s,p);settleWholesale(s);advanceMarketSupply(s);advanceMarketOrdersV2(s);
  for(const w of Object.values(s.workOrdersById))if(w.kind==='transport'&&!['delivered','cancelled'].includes(w.phase)){const p=s.personsById[w.carrierId],o=p&&body(s,p);if(!p||!atHome(s,p)||o.scenic?.spatialEvacuationOrderId||p.wound>(Object.keys(w.cargo).every(pillId)?85:20)||o.away||o.journey){w.reason='搬运者外出或受伤；货物保留在预约或本人身上。';continue;}if(p.energy<5){if(!transportMovedThisTick(s,p))p.energy=Math.min(5,p.energy+TRANSPORT_STANDING_RECOVERY_PER_TICK);w.reason='精力不足，保留货物与原路，在原处暂歇后继续搬运。';continue;}if(o.scenic.bodyYield){w.reason='正在沿实际通路让行，保留原搬运约定。';continue;}const endpoint=stock(s,w.phase==='to-source'?w.sourceStockpileId:w.targetStockpileId);if(endpoint.buildingId&&s.buildingsById[endpoint.buildingId]?.spatialLock){w.reason='源或目的设施正迁建，保持预约/携带等待或取消。';continue;}const target=stockAccess(s,endpoint);if(!target){w.reason='仓储接触范围没有合法脚点，货物保留，可清出通路或取消。';o.scenic.path=[];o.scenic.goal=null;continue;}if(!close(s,o.scenic,target)){
   // An inherited off-ground carrier returns to measured ground at walking pace
   // before the cargo route continues; the order, cargo and progress stay put.

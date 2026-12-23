@@ -256,7 +256,8 @@ function findMeterPath(s,from,goal,{maxSnap=2,radius=.26,throughCourtyardPassage
  if(end===null)return null;const path=[to];for(let n=end;n!==undefined;n=parents.get(n))path.unshift(points.get(n));const result=[];let p=from;while(path.length){let i=path.length-1;while(i>0&&shortcutBlocked(p,path[i]))i--;if(sweep(p,path[i]).blocked)return null;if(distance(p,path[i])>.001)result.push(path[i]);p=path[i];path.splice(0,i+1);}return result;
 }
 const personPosition=(s,p)=>p===s.master?p.scenic:p.mind?.scenic;
-const people=s=>Object.values(s.personsById||{}).filter(p=>!['waiting','departed'].includes(p.courtyardVisit?.phase)&&p.lifeStatus!=='dead'&&!p.left&&!p.mind?.away&&!p.mind?.journey&&(!p.location||p.location.kind==='local'&&p.location.sceneId===SPATIAL_SCENE.id)&&(p===s.master||s.homeMemberIds?.includes(p.personId)||p.mind?.scenic));
+const isVisibleCourtyardPerson=(s,p)=>!['waiting','departed'].includes(p.courtyardVisit?.phase)&&p.lifeStatus!=='dead'&&!p.left&&!p.mind?.away&&!p.mind?.journey&&(!p.location||p.location.kind==='local'&&p.location.sceneId===SPATIAL_SCENE.id)&&(p===s.master||s.homeMemberIds?.includes(p.personId)||p.mind?.scenic);
+const people=s=>Object.values(s.personsById||{}).filter(p=>isVisibleCourtyardPerson(s,p));
 const walkingPerson=(s,actor)=>people(s).find(p=>personPosition(s,p)===actor);
 /** Click-to-walk resolves to a measured standing point. A click whose own body
  * hangs off the visible paving otherwise stops on that half-body edge, where no
@@ -387,11 +388,22 @@ export function meterDoorMoved(s,actor){
 /** Only real courtyard bodies participate; a renderer's copied pose remains read-only. */
 export function meterBodyBlocker(s,actor,from,to){
  if(!spatialEnabled(s))return null;
- const mover=walkingPerson(s,actor);if(!mover)return null;
- return people(s).find(p=>{if(p===mover)return false;const q=personPosition(s,p);if(!q)return false;const before=distance(from,q),after=distance(to,q);
+ const all=s.personsById;if(!all)return null;
+ let mover=null;
+ const minX=Math.min(from.x,to.x)-.53,maxX=Math.max(from.x,to.x)+.53,minY=Math.min(from.y,to.y)-.53,maxY=Math.max(from.y,to.y)+.53;
+ for(const id in all){
+  const p=all[id];if(!isVisibleCourtyardPerson(s,p))continue;
+  if(personPosition(s,p)===actor){mover=p;break;}
+ }
+ if(!mover)return null;
+ for(const id in all){
+  const p=all[id];if(p===mover||!isVisibleCourtyardPerson(s,p))continue;
+  const q=personPosition(s,p);if(!q||q.x<minX||q.x>maxX||q.y<minY||q.y>maxY)continue;
+  const before=distance(from,q),after=distance(to,q);
   // Legal old positions may already overlap: walking outward must remain possible.
-  return !(before<.53-1e-7&&after>before+1e-7)&&pointSegmentDistance(q,from,to)<.53-1e-7;
- })||null;
+  if(!(before<.53-1e-7&&after>before+1e-7)&&pointSegmentDistance(q,from,to)<.53-1e-7)return p;
+ }
+ return null;
 }
 // Interior floors and the real door threshold are not outdoor paving. Room
 // frames follow the same geometry revision as collision and door ownership.
