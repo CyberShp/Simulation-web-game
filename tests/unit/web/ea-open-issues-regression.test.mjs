@@ -43,12 +43,14 @@ test('Issue #3: SR UI formats understanding/mastery to 1 decimal and wetness/dra
   assert.doesNotMatch(sectHtml, /0\.0948000|0\.5499999/);
 });
 
-test('Issue #3: ea-ui progress bar rounds width percentage and max attribute', () => {
+test('Issue #3: ea-ui progress bar, tiny meter, and facility coords round percentages', () => {
   const src = read('apps/web/ea-ui.mjs');
   const barLine = src.split('\n').find(line => line.includes('const bar ='));
   assert.ok(barLine, 'expected bar helper');
   assert.match(barLine, /toFixed\(1\)/);
   assert.match(barLine, /aria-valuemax="\$\{Number\(n\(max\)\.toFixed\(1\)\)\}"/);
+  assert.match(src, /tiny-meter"><i style="width:\$\{Number\(Math\.max\(0,Math\.min\(100,n\(m\.energy\)\)\)\.toFixed\(1\)\)\}%"><\/i>/);
+  assert.match(src, /style="left:\$\{Number\(\(r\.position\.x\/1672\*100\)\.toFixed\(2\)\)\}%;top:\$\{Number\(\(r\.position\.y\/941\*100\)\.toFixed\(2\)\)\}%"/);
 });
 
 test('Issue #4: manual-top avoids negative right overflow and disciple heading omits spaces around slash', () => {

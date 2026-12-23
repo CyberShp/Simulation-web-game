@@ -15,6 +15,7 @@ const suites = {
     'tests/unit/web/ea-sr-spatial-door-replan.test.mjs',
     'tests/unit/web/ea-opening-replay-gate.test.mjs',
     'tests/unit/web/ea-release-package.test.mjs',
+    'tests/unit/web/ea-open-issues-regression.test.mjs',
   ],
   all: ['tests/unit'],
 };
