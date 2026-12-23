@@ -169,15 +169,23 @@ export function ensureResidentialHousing(s){
  validateResidentialHousing({...s,residentialHousing:ledger});s.residentialHousing=ledger;return ledger;
 }
 
+function housingProjectionSignature(s){
+ const ids=residentIds(s),people=ids.map(id=>{
+  const p=s.personsById?.[id],sc=id===MASTER?p?.scenic:p?.mind?.scenic;
+  return p?[id,p.personId,p.lifeStatus??null,p.left??false,p.activityId??null,p.location??null,p.position??null,sc?{x:sc.x,y:sc.y,path:sc.path,goal:sc.goal}:null,p.mind?.away??null]:[id,null];
+ });
+ const buildingState=buildings(s).map(b=>[b.id,b.instanceId,b.type,b.level,b.enabled??true,b.disabled??false,b.condition??100,b.spatialLock??null,b.x,b.y,b.transform??null,b.serviceVersion??null]);
+ return JSON.stringify([s.worldTick,s.story?.opening?.hallPhase??null,s.spatial?.version??null,s.spatial?.geometryRevision??0,s.spatial?.interiorLayoutVersion??null,s.spatial?.courtyardTerrain??null,s.spatial?.extentVersion??null,s.spatial?.eastResidences??null,s.spatial?.guesthouse??null,s.spatial?.eastServices??null,s.spatial?.northLibrary??null,s.spatial?.northMeditation??null,s.spatial?.westWorkshops??null,ids,buildingState,s.activitiesById??null,s.reservationsById??null,people]);
+}
 /** Query-only compatibility preview. The caller must discard a returned clone. */
 export function residentialProjectionState(s){
  if(!residentialHousingApplicable(s)||Object.hasOwn(s,'residentialHousing'))return s;
- const signature=JSON.stringify(s),cached=projectionCache.get(s);
+ const signature=housingProjectionSignature(s),cached=projectionCache.get(s);
  // Older paused saves can be queried many times before the first world step.
- // Both source facts and the private clone must be unchanged before reuse.
- if(cached?.signature===signature&&JSON.stringify(cached.preview)===cached.previewSignature)return cached.preview;
+ // Both relevant source facts and the private ledger must be unchanged before reuse.
+ if(cached?.signature===signature&&JSON.stringify(cached.preview.residentialHousing)===cached.previewSignature)return cached.preview;
  const preview=structuredClone(s);ensureResidentialHousing(preview);
- projectionCache.set(s,{signature,preview,previewSignature:JSON.stringify(preview)});return preview;
+ projectionCache.set(s,{signature,preview,previewSignature:JSON.stringify(preview.residentialHousing)});return preview;
 }
 
 /** Shared with the body's ordinary cross-purpose reservation check. */
