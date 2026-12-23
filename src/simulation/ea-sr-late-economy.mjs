@@ -3,7 +3,7 @@
  * Register lateEconomyHandlers and add their names to the command/body gateway.
  * No independent clock, recurring capital grant, remote payment or NPC direct control. */
 import {RESOURCES,RECIPES} from './ea-data.mjs';
-import {buildingAccess,scenicNearest,scenicFindPath,geometryRevision} from './ea-scene-geometry.mjs';
+import {SCENE_GEOMETRY,buildingAccess,scenicNearest,scenicFindPath,geometryRevision} from './ea-scene-geometry.mjs';
 import {advanceScenic,syncScenicPosition} from './ea-scenic.mjs';
 import {makeWorldPerson} from './ea-sr-world.mjs';
 import {reserveBody,releaseSRBody} from './ea-sr-equipment.mjs';
@@ -56,7 +56,7 @@ function beginShipment(s){const w=s.srLateEconomy,p=s.personsById[CLIENT],bank=s
 }
 function tickJourney(s){const w=s.srLateEconomy,t=s.travelsById[w.clientJourneyId],p=s.personsById[CLIENT],cargo=s.stockpilesById[CARGO];if(!t||!alive(p))return;if(t.routeIds.some(id=>s.routesById[id]?.condition==='blocked')){t.status='blocked';t.lastStepTick=s.worldTick;return;}t.status='traveling';t.progressTicks=Math.min(t.durationTicks,t.progressTicks+1);t.lastStepTick=s.worldTick;if(t.progressTicks<t.durationTicks)return;
  const target=t.destination===HOME?caravanFoot(s):{x:17,y:25};if(!target){t.status='blocked';t.reason='院前无合法商队落脚点，保留实际行程与物资';return;}
- p.location={kind:'local',sceneId:t.destination,...target};p.mind.away=null;p.mind.activity='late-caravan';if(t.destination===HOME){Object.assign(p.mind.scenic,{x:target.x,y:target.y,path:[],goal:null,revision:geometryRevision(s)});}cargo.position={sceneId:t.destination,x:target.x,y:target.y};t.status='arrived';t.completedTick=s.worldTick;w.clientJourneyId=null;w.clientPhase=t.destination===HOME?'home':'market';
+ p.location={kind:'local',sceneId:t.destination,...target};p.mind.away=null;p.mind.activity='late-caravan';if(t.destination===HOME){p.mind.scenic={...(p.mind.scenic||{steps:0,facing:1,back:false,geometry:SCENE_GEOMETRY}),x:target.x,y:target.y,path:[],goal:null,revision:geometryRevision(s)};}cargo.position={sceneId:t.destination,x:target.x,y:target.y};t.status='arrived';t.completedTick=s.worldTick;w.clientJourneyId=null;w.clientPhase=t.destination===HOME?'home':'market';
  if(t.destination===MARKET){const bank=s.stockpilesById[TREASURY];for(const[k,v]of Object.entries(cargo.resources)){bank.resources[k]+=v;cargo.resources[k]=0;}for(const id of w.shipmentCrateIds)s.itemsById[id].location={kind:'stockpile',id:TREASURY};w.shipmentCrateIds=[];}
 }
 function bodyIdle(s,p){const a=s.activitiesById[p.activityId];return !a;}

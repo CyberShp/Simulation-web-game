@@ -22,7 +22,7 @@ const dataArgs = args => E(JSON.stringify(args));
 const btn = (label, action, args=[], options={}) => `<button type="button" class="${options.className || 'secondary'}${options.full?' full':''}" data-ui-action="${E(action)}" data-ui-args="${dataArgs(args)}"${options.lock ? ` disabled title="${E(options.lock)}"` : ''}${options.pressed!==undefined?` aria-pressed="${options.pressed}"`:''}>${options.icon?icon(options.icon):''}${E(label)}</button>`;
 const note = (text, kind='') => text ? `<p class="ui-note ${kind}">${E(text)}</p>` : '';
 const empty = (title,text,glyph='缘') => `<div class="ea-empty"><span class="empty-seal" aria-hidden="true">${glyph}</span><h3>${E(title)}</h3><p>${E(text)}</p></div>`;
-const bar = (value, max=100, cls='') => `<div class="ea-progress ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="${n(max)}" aria-valuenow="${Math.round(n(value))}"><span style="width:${Math.max(0,Math.min(100,n(value)/Math.max(1,n(max))*100))}%"></span></div>`;
+const bar = (value, max=100, cls='') => `<div class="ea-progress ${cls}" role="progressbar" aria-valuemin="0" aria-valuemax="${Number(n(max).toFixed(1))}" aria-valuenow="${Math.round(n(value))}"><span style="width:${Number(Math.max(0,Math.min(100,n(value)/Math.max(1,n(max))*100)).toFixed(1))}%"></span></div>`;
 const meter = (label,value,max=100,cls='') => `<div class="meter-row"><span>${E(label)}</span><b>${fmt(value)}<small> / ${fmt(max)}</small></b></div>${bar(value,max,cls)}`;
 const list = value => Array.isArray(value) ? value : [];
 
@@ -159,7 +159,7 @@ export function createEAUI(api) {
     const people=list(v.disciples).filter(d=>(ui.filters.disciples==='all'||(ui.filters.disciples==='needs'&&(d.energy<30||d.satiety<35||d.wound>0))||(ui.filters.disciples==='learning'&&d.learning))&&(!ui.search||`${d.name}${d.goal}${d.root}`.includes(ui.search)));
     const cap=call('capacity',s)||3,lock=(call('stage',s)||0)<1?'先完成「一剂生机」':v.disciples.length>=cap?'居所已满，先营造或升级弟子居':costLock(s,{jade:65,herb:8,food:8});
     const head=`<div class="people-tools"><label class="search-field">${icon('people')}<input id="person-search" type="search" placeholder="按姓名、志向寻找" aria-label="筛选门人" value="${E(ui.search)}"></label>${chips('disciples',[['all','全院'],['needs','需要关照'],['learning','正在研习']])}${btn('接纳求道者','recruit',[],{className:'primary',lock})}</div>`;
-    return panelHead(`山中门人 · ${v.disciples.length} / ${cap}`,'志向有别，去留有心。了解他们，再决定提供什么。',head)+note(lock,'lock-reason')+(people.length?`<div class="people-grid">${people.map(d=>personCard(s,d)).join('')}</div>`:empty(v.disciples.length?'暂时没有符合条件的门人':'旧院尚无人追随',v.disciples.length?'换个筛选条件，或查看全院。':'先养好伤势，再用母亲留下的医术与山民结缘。'));
+    return panelHead(`山中门人 · ${v.disciples.length}/${cap}`,'志向有别，去留有心。了解他们，再决定提供什么。',head)+note(lock,'lock-reason')+(people.length?`<div class="people-grid">${people.map(d=>personCard(s,d)).join('')}</div>`:empty(v.disciples.length?'暂时没有符合条件的门人':'旧院尚无人追随',v.disciples.length?'换个筛选条件，或查看全院。':'先养好伤势，再用母亲留下的医术与山民结缘。'));
   }
   const portraitCache=new Map();
   function portraitStyle(s,d){const id=d.personId||(d===s.master?'person:master':s.disciples.find(p=>p.id===d.id)?.personId),view=s.srWorld&&id?call('appearanceView',s,id):null;if(view){const key=JSON.stringify([view.spriteIndex,view.recipe,view.accent,view.mounts]);let image=portraitCache.get(key);if(!image){try{image=portraitDataURL(view);}catch{}if(image)portraitCache.set(key,image);}if(image)return `background-image:url(${image});background-size:cover;background-position:center`; }return `--portrait-position:${portraitFor(s,d)}`;}

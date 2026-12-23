@@ -206,6 +206,7 @@ function recover(s,r){
  return {recovered:true,quantity:sum};
 }
 export function descentCommand(s,payload={}){
+ if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('仙界接引参数无效');
  const r=s.srDescent?.records[payload.descentId];
  switch(payload.action){case'request':return requestDescent(s,payload.mode,payload.informed);case'return':return returnDescent(s,payload.descentId,payload.informed);case'cancel':if(!r)throw Error('降临记录不存在。');return cancel(s,r);case'aid':if(!r)throw Error('降临记录不存在。');return aid(s,r,payload.informed);case'repair':return repair(s,r,payload.informed);case'recover':return recover(s,r);case'observe':if(!r||!nearActor(s,r,9)&&!atAnchor(s))throw Error('须实际到场观察，不能读取远方来客坐标或生死。');return observe(s,r);default:throw Error('未知仙界接引行动。');}
 }
